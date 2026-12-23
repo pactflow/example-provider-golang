@@ -5,13 +5,15 @@ PACT_CLI="docker run --rm -v ${PWD}:${PWD} -e PACT_BROKER_BASE_URL -e PACT_BROKE
 # Install the pact-go CLI at the same version as the pact-go library in go.mod,
 # so `pact-go install` downloads the FFI library version that library expects.
 PACT_GO_VERSION=$(shell go list -m -f '{{.Version}}' github.com/pact-foundation/pact-go/v2)
-PACT_DOWNLOAD_DIR=/tmp
+# Install the FFI library to a user-owned directory, not a world-writable one
+# like /tmp, because test binaries load it from here at run time.
+PACT_DOWNLOAD_DIR=$(HOME)/.pact/lib
 ifeq ($(OS),Windows_NT)
 	PACT_DOWNLOAD_DIR=$$TMP
 else
-# pact-go v2.9.1+ no longer searches /tmp for the FFI library (Go 1.27.4+ rejects
-# it in #cgo directives), so tell cgo where `make install` puts it. Set
-# CGO_LDFLAGS yourself if you installed the library somewhere else.
+# pact-go v2.9.1+ only searches /usr/local/lib and /opt/pact/lib for the FFI
+# library, so tell cgo where `make install` puts it. Set CGO_LDFLAGS yourself
+# if you installed the library somewhere else.
 export CGO_LDFLAGS ?= -L$(PACT_DOWNLOAD_DIR) -Wl,-rpath,$(PACT_DOWNLOAD_DIR)
 endif
 
@@ -118,6 +120,7 @@ test_contract_requiring_verification_published_webhook:
 
 install:
 	go install github.com/pact-foundation/pact-go/v2@$(PACT_GO_VERSION)
+	mkdir -p "$(PACT_DOWNLOAD_DIR)"
 	pact-go -l DEBUG install --libDir $(PACT_DOWNLOAD_DIR);
 
 install_cli:

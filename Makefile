@@ -2,10 +2,19 @@ PACTICIPANT := "pactflow-example-provider-golang"
 GITHUB_REPO := "pactflow/example-provider-golang"
 CONTRACT_REQUIRING_VERIFICATION_PUBLISHED_WEBHOOK_UUID := "c76b601e-d66a-4eb1-88a4-6ebc50c0df8b"
 PACT_CLI="docker run --rm -v ${PWD}:${PWD} -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN pactfoundation/pact-cli:latest"
-PACT_GO_VERSION=2.7.0
-PACT_DOWNLOAD_DIR=/tmp
+# Install the pact-go CLI at the same version as the pact-go library in go.mod,
+# so `pact-go install` downloads the FFI library version that library expects.
+PACT_GO_VERSION=$(shell go list -m -f '{{.Version}}' github.com/pact-foundation/pact-go/v2)
+# Install the FFI library to a user-owned directory, not a world-writable one
+# like /tmp, because test binaries load it from here at run time.
+PACT_DOWNLOAD_DIR=$(HOME)/.pact/lib
 ifeq ($(OS),Windows_NT)
 	PACT_DOWNLOAD_DIR=$$TMP
+else
+# pact-go v2.9.1+ only searches /usr/local/lib and /opt/pact/lib for the FFI
+# library, so tell cgo where `make install` puts it. Set CGO_LDFLAGS yourself
+# if you installed the library somewhere else.
+export CGO_LDFLAGS ?= -L$(PACT_DOWNLOAD_DIR) -Wl,-rpath,$(PACT_DOWNLOAD_DIR)
 endif
 
 # Only deploy from master
@@ -110,7 +119,8 @@ test_contract_requiring_verification_published_webhook:
 	touch .env
 
 install:
-	go install github.com/pact-foundation/pact-go/v2@v$(PACT_GO_VERSION)
+	go install github.com/pact-foundation/pact-go/v2@$(PACT_GO_VERSION)
+	mkdir -p "$(PACT_DOWNLOAD_DIR)"
 	pact-go -l DEBUG install --libDir $(PACT_DOWNLOAD_DIR);
 
 install_cli:

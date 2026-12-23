@@ -18,6 +18,12 @@ In order to use pact-go v2, you must install pact ffi system libraries to your m
 make install
 ```
 
+This installs the library to `/tmp`, and the `make` targets point cgo at it. If you run `go test` directly instead of through `make`, set `CGO_LDFLAGS` first:
+
+```
+export CGO_LDFLAGS="-L/tmp -Wl,-rpath,/tmp"
+```
+
 In order to use the pact cli tools, which interact with a pact broker, the Ruby standalone binaries must be installed, the following script will download them and add them to your system PATH
 
 ```
